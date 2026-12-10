@@ -7,7 +7,7 @@ import subprocess
 import argparse
 import filecmp
 
-from src.packages import Package, Manager, DesktopEntry
+from src.packages import Package, Manager, load_packages
 from src.logger import Logger
 
 parser = argparse.ArgumentParser()
@@ -16,50 +16,10 @@ parser.add_argument("--update", "-u", help="Update packages", action="store_true
 parser.add_argument("--upgrade", "-U", help="Upgrade everything", action="store_true", default=False)
 parser.add_argument("--restore", "-r", help="Restores Teknolab settings", action="store_true", default=False)
 parser.add_argument("--enroll", "-e", help="Enroll device in TeknoLab", action="store_true", default=False)
+parser.add_argument("--check", help="Check whether required baseline packages are installed", action="store_true", default=False)
 args = parser.parse_args()
 
-packages: list[Package] = [
-	Package("ghostty"),
-	Package("neovim"),
-	Package("fish"),
-	Package("krita"),
-	Package("inkscape"),
-	Package("gimp"),
-	Package("gemini-cli"),
-	Package("cura-bin"),
-	Package("blender"),
-	Package("visual-studio-code-bin"),
-	Package("google-chrome"),
-	Package("microblocks"),
-	Package("localsend-bin"),
-	Package("flatpak"),
-	Package("tailscale"),
-	Package("qrencode"),
-	Package(
-		"org.vinegarhq.Sober",
-		manager=Manager.Flatpak,
-		desktop_entry=DesktopEntry(
-			name="Roblox",
-			comment="Launch Roblox via Sober",
-			icon="roblox",
-			startup_notify=True,
-			required=True,
-			categories=["Game"],
-		),
-	),  # roblox
-	Package(
-		"org.vinegarhq.Vinegar",
-		manager=Manager.Flatpak,
-		desktop_entry=DesktopEntry(
-			name="Roblox Studio",
-			comment="Launch Roblox Studio via Vinegar",
-			icon="roblox-studio",
-			startup_notify=True,
-			required=True,
-			categories=["Game", "Education"],
-		),
-	),  # roblox-studio - https://github.com/Nightro-Fx/Flatpak-Vinegar-Guide
-]
+packages: list[Package] = load_packages()
 
 logger = Logger()
 
@@ -87,6 +47,38 @@ def update():
 def upgrade():
 	execute("yay --noconfirm --batchinstall -Syu")
 	execute("flatpak update -y")
+
+
+def check_packages():
+	system_result = subprocess.run(
+		["pacman", "-Qq"], capture_output=True, text=True, check=False
+	)
+	if system_result.returncode != 0:
+		print("Could not query installed system packages (is pacman available?).")
+		return 1
+	installed_system = set(system_result.stdout.splitlines())
+
+	flatpak_result = subprocess.run(
+		["flatpak", "list", "--app", "--columns=application"],
+		capture_output=True, text=True, check=False,
+	)
+	installed_flatpaks = set(flatpak_result.stdout.splitlines()) if flatpak_result.returncode == 0 else set()
+
+	missing = []
+	for package in packages:
+		installed = installed_system if package.manager == Manager.System else installed_flatpaks
+		if package.name not in installed:
+			missing.append(package)
+
+	if not missing:
+		print("All baseline packages are installed.")
+		return 0
+
+	print("Missing baseline packages:")
+	for package in missing:
+		print(f"  {package.manager.name.lower()}: {package.name}")
+	print("\nRun `teknolab install` to install the baseline.")
+	return 1
 
 
 def install_packages():
@@ -163,6 +155,7 @@ teknolab() {{
 			"" ) make help ;;
 			restore|-r ) make restore;;
 			install|-i ) make install ;;
+			check ) make check ;;
 			update|-u ) make update ;;
 			upgrade|-U ) make upgrade ;;
 			enroll|-e ) make enroll ;;
@@ -364,3 +357,5 @@ if args.restore:
 	configure_permissions()
 if args.enroll:
 	enroll_tailscale()
+if args.check:
+	raise SystemExit(check_packages())

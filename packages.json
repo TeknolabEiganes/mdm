@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "description": "TeknoLab's approved software baseline. Package names are tracked here; versions currently follow their configured repositories.",
+  "packages": [
+    {"name": "ghostty", "manager": "system"},
+    {"name": "neovim", "manager": "system"},
+    {"name": "fish", "manager": "system"},
+    {"name": "krita", "manager": "system"},
+    {"name": "inkscape", "manager": "system"},
+    {"name": "gimp", "manager": "system"},
+    {"name": "gemini-cli", "manager": "system"},
+    {"name": "cura-bin", "manager": "system"},
+    {"name": "blender", "manager": "system"},
+    {"name": "visual-studio-code-bin", "manager": "system"},
+    {"name": "google-chrome", "manager": "system"},
+    {"name": "microblocks", "manager": "system"},
+    {"name": "localsend-bin", "manager": "system"},
+    {"name": "flatpak", "manager": "system"},
+    {"name": "tailscale", "manager": "system"},
+    {"name": "qrencode", "manager": "system"},
+    {
+      "name": "org.vinegarhq.Sober",
+      "manager": "flatpak",
+      "desktop_entry": {
+        "name": "Roblox",
+        "comment": "Launch Roblox via Sober",
+        "icon": "roblox",
+        "startup_notify": true,
+        "required": true,
+        "categories": ["Game"]
+      }
+    },
+    {
+      "name": "org.vinegarhq.Vinegar",
+      "manager": "flatpak",
+      "desktop_entry": {
+        "name": "Roblox Studio",
+        "comment": "Launch Roblox Studio via Vinegar",
+        "icon": "roblox-studio",
+        "startup_notify": true,
+        "required": true,
+        "categories": ["Game", "Education"]
+      }
+    }
+  ]
+}
