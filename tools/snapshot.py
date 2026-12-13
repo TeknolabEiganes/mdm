@@ -49,7 +49,7 @@ def locate_package_archive(name: str, version: str) -> Path | None:
 
 	for candidate in candidates:
 		metadata = run(
-			["pacman", "-Qp", "--print-format", "%n %v", str(candidate)],
+			["pacman", "-Qp", str(candidate)],
 			check=False,
 		)
 		if metadata.returncode:
