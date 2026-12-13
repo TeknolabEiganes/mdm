@@ -47,8 +47,9 @@ These commands can be entered into ghostty or any other terminal emulator once t
 `teknolab -r` or `teknolab --restore` - Sets up various configurations that are needed for TeknoLab lessons.
 `teknolab -u` or `teknolab --update` - Does a quick update, which updates only what's necessary.
 `teknolab -U` or `teknolab --upgrade` - Does a full upgrade of all installed packages, this may be needed should a package fail to install.
-`teknolab check` - Checks that all packages in `packages.json` are installed; it does not change the machine.
+`teknolab check` - Checks required packages and, if present, compares versions with `packages.lock.json`; it does not change the machine.
+`teknolab lock` - Captures installed system package versions and Flatpak commits into `packages.lock.json`. Run this on a tested, known-good machine, review the resulting file, then commit it to approve that baseline.
 
 ## Software baseline
 
-`packages.json` is the version-controlled list of software required on TeknoLab computers. Add or remove packages there, then use `teknolab install` to apply the baseline or `teknolab check` to detect missing packages. This first step checks package presence, not exact versions: system packages and Flatpaks still follow their configured repositories. Exact version matching and rollback require a controlled package source or snapshots.
+`packages.json` is the version-controlled list of software required on TeknoLab computers. `packages.lock.json` records the versions/Flatpak commits observed on an approved machine so other computers can be checked for drift. The lock is currently a comparison record only: installs still follow configured repositories, so exact version deployment and rollback require a controlled package source or snapshots.

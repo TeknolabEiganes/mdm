@@ -6,6 +6,7 @@ import socket
 import subprocess
 import argparse
 import filecmp
+import json
 
 from src.packages import Package, Manager, load_packages
 from src.logger import Logger
@@ -17,9 +18,12 @@ parser.add_argument("--upgrade", "-U", help="Upgrade everything", action="store_
 parser.add_argument("--restore", "-r", help="Restores Teknolab settings", action="store_true", default=False)
 parser.add_argument("--enroll", "-e", help="Enroll device in TeknoLab", action="store_true", default=False)
 parser.add_argument("--check", help="Check whether required baseline packages are installed", action="store_true", default=False)
+parser.add_argument("--lock", help="Record installed baseline versions/Flatpak commits", action="store_true", default=False)
 args = parser.parse_args()
 
 packages: list[Package] = load_packages()
+repo_root = os.path.dirname(os.path.abspath(__file__))
+lock_path = os.path.join(repo_root, "packages.lock.json")
 
 logger = Logger()
 
@@ -49,36 +53,120 @@ def upgrade():
 	execute("flatpak update -y")
 
 
-def check_packages():
+def installed_baseline():
 	system_result = subprocess.run(
-		["pacman", "-Qq"], capture_output=True, text=True, check=False
+		["pacman", "-Q"], capture_output=True, text=True, check=False
 	)
 	if system_result.returncode != 0:
-		print("Could not query installed system packages (is pacman available?).")
-		return 1
-	installed_system = set(system_result.stdout.splitlines())
+		raise RuntimeError("Could not query installed system packages (is pacman available?).")
+	installed_system = {}
+	for line in system_result.stdout.splitlines():
+		name, _, version = line.partition(" ")
+		installed_system[name] = version
 
 	flatpak_result = subprocess.run(
 		["flatpak", "list", "--app", "--columns=application"],
 		capture_output=True, text=True, check=False,
 	)
-	installed_flatpaks = set(flatpak_result.stdout.splitlines()) if flatpak_result.returncode == 0 else set()
+	if flatpak_result.returncode != 0 and any(p.manager == Manager.Flatpak for p in packages):
+		raise RuntimeError("Could not query installed Flatpaks (is Flatpak available?).")
+	installed_flatpaks = {}
+	for app_id in flatpak_result.stdout.splitlines():
+		result = subprocess.run(
+			["flatpak", "info", "--show-commit", app_id],
+			capture_output=True, text=True, check=False,
+		)
+		if result.returncode == 0:
+			installed_flatpaks[app_id] = result.stdout.strip()
+	return {
+		Manager.System: installed_system,
+		Manager.Flatpak: installed_flatpaks,
+	}
 
-	missing = []
+
+def check_packages():
+	try:
+		installed = installed_baseline()
+	except RuntimeError as error:
+		print(error)
+		return 1
+
+	missing, changed = [], []
+	lock = None
+	if os.path.exists(lock_path):
+		with open(lock_path, encoding="utf-8") as lock_file:
+			lock = json.load(lock_file)
+		if lock.get("schema_version") != 1:
+			print(f"Unsupported package lock format: {lock_path}")
+			return 1
+
 	for package in packages:
-		installed = installed_system if package.manager == Manager.System else installed_flatpaks
-		if package.name not in installed:
+		actual = installed[package.manager].get(package.name)
+		if actual is None:
 			missing.append(package)
+			continue
+		if lock is not None:
+			expected = lock.get("packages", {}).get(package.name, {})
+			field = "version" if package.manager == Manager.System else "commit"
+			if expected.get(field) is not None and actual != expected[field]:
+				changed.append((package, expected[field], actual, field))
 
-	if not missing:
+	if not missing and not changed:
 		print("All baseline packages are installed.")
+		if lock is None:
+			print("No version lock found; run `teknolab lock` on the approved machine to capture one.")
 		return 0
 
-	print("Missing baseline packages:")
+	if missing:
+		print("Missing baseline packages:")
 	for package in missing:
 		print(f"  {package.manager.name.lower()}: {package.name}")
-	print("\nRun `teknolab install` to install the baseline.")
-	return 1
+	if changed:
+		print("Packages differing from packages.lock.json:")
+	for package, expected, actual, field in changed:
+		print(f"  {package.name}: expected {field} {expected}, found {actual}")
+	if missing:
+		print("\nRun `teknolab install` to install missing packages.")
+	if changed:
+		print("Version/commit drift is reported only; installs do not yet enforce the lock.")
+	return 1 if missing or changed else 0
+
+
+def lock_packages():
+	try:
+		installed = installed_baseline()
+	except RuntimeError as error:
+		print(error)
+		return 1
+
+	lock_entries = {}
+	missing = []
+	for package in packages:
+		value = installed[package.manager].get(package.name)
+		if value is None:
+			missing.append(package)
+			continue
+		field = "version" if package.manager == Manager.System else "commit"
+		lock_entries[package.name] = {
+			"manager": package.manager.name.lower(),
+			field: value,
+		}
+	if missing:
+		print("Cannot create lock; baseline packages are missing:")
+		for package in missing:
+			print(f"  {package.manager.name.lower()}: {package.name}")
+		return 1
+
+	lock_data = {
+		"schema_version": 1,
+		"packages": lock_entries,
+	}
+	with open(lock_path, "w", encoding="utf-8") as lock_file:
+		json.dump(lock_data, lock_file, indent=2)
+		lock_file.write("\n")
+	print(f"Wrote {lock_path}. Review and commit it to approve this baseline.")
+	print("Note: this records versions/commits for comparison; it does not install or downgrade them.")
+	return 0
 
 
 def install_packages():
@@ -156,6 +244,7 @@ teknolab() {{
 			restore|-r ) make restore;;
 			install|-i ) make install ;;
 			check ) make check ;;
+			lock ) make lock ;;
 			update|-u ) make update ;;
 			upgrade|-U ) make upgrade ;;
 			enroll|-e ) make enroll ;;
@@ -359,3 +448,5 @@ if args.enroll:
 	enroll_tailscale()
 if args.check:
 	raise SystemExit(check_packages())
+if args.lock:
+	raise SystemExit(lock_packages())
