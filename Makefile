@@ -28,19 +28,30 @@ check:
 lock:
 	@python setup.py --lock
 
+.PHONY: snapshot
+snapshot:
+	@python tools/snapshot.py capture
+
+.PHONY: publish-snapshot
+publish-snapshot:
+	@test -n "$(TAG)" || (echo "Usage: make publish-snapshot TAG=baseline-YYYYMMDD" && exit 1)
+	@python tools/snapshot.py publish dist/teknolab-baseline.tar.gz --tag "$(TAG)"
+
 .PHONY: enroll
 enroll:
 	@python setup.py --enroll
 
 .PHONY: help
 help:
-	@echo "usage: teknolab [install] [check] [lock] [update] [upgrade] [restore] [enroll] [pull]"
+	@echo "usage: teknolab [install] [check] [lock] [snapshot] [publish-snapshot TAG=...] [update] [upgrade] [restore] [enroll] [pull]"
 	@echo
 	@echo "options:"
 	@echo "  restore, -r   Restore environment"
 	@echo "  install, -i   Install packages"
 	@echo "  check         Check installed packages against the baseline"
 	@echo "  lock          Capture versions from this machine as the approved baseline"
+	@echo "  snapshot      Bundle retained package artifacts from this machine"
+	@echo "  publish-snapshot TAG=... Upload the bundle as a GitHub Release"
 	@echo "  update, -u    Update packages"
 	@echo "  upgrade, -U   Upgrade everything"
 	@echo "  enroll, -e    Enroll device in TeknoLab"

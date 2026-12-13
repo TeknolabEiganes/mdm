@@ -245,6 +245,8 @@ teknolab() {{
 			install|-i ) make install ;;
 			check ) make check ;;
 			lock ) make lock ;;
+			snapshot ) make snapshot ;;
+			publish-snapshot ) make publish-snapshot TAG="$2" ;;
 			update|-u ) make update ;;
 			upgrade|-U ) make upgrade ;;
 			enroll|-e ) make enroll ;;

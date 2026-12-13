@@ -49,7 +49,15 @@ These commands can be entered into ghostty or any other terminal emulator once t
 `teknolab -U` or `teknolab --upgrade` - Does a full upgrade of all installed packages, this may be needed should a package fail to install.
 `teknolab check` - Checks required packages and, if present, compares versions with `packages.lock.json`; it does not change the machine.
 `teknolab lock` - Captures installed system package versions and Flatpak commits into `packages.lock.json`. Run this on a tested, known-good machine, review the resulting file, then commit it to approve that baseline.
+`make snapshot` - On the approved Arch machine, bundle the exact package files from the pacman/yay cache and the locked Flatpak commits into `dist/teknolab-baseline.tar.gz`.
+`make publish-snapshot TAG=baseline-YYYYMMDD` - Upload that bundle to a GitHub Release (requires `gh` authenticated for this repository).
 
 ## Software baseline
 
 `packages.json` is the version-controlled list of software required on TeknoLab computers. `packages.lock.json` records the versions/Flatpak commits observed on an approved machine so other computers can be checked for drift. The lock is currently a comparison record only: installs still follow configured repositories, so exact version deployment and rollback require a controlled package source or snapshots.
+
+### Retaining package artifacts
+
+After approving and committing `packages.lock.json`, run `make snapshot` on that same machine. Capture fails rather than silently publishing an incomplete baseline if a locked package version or required cached Arch package archive is missing. The resulting archive includes hashes for the retained artifacts and Flatpak USB bundle export. Inspect the archive, then publish it with a unique release tag, for example `make publish-snapshot TAG=baseline-2026-12-13`.
+
+This is an artifact-retention step, not yet a one-command deployment or rollback workflow. Test that the release can be downloaded and verified on a second computer before relying on it; package installation from releases is a separate next step. A GitHub Release is public if the repository is public, and release uploads are subject to GitHub's per-file size limits.
