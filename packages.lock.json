@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "packages": {
+    "ghostty": {
+      "manager": "system",
+      "version": "1.4.0-2"
+    },
+    "neovim": {
+      "manager": "system",
+      "version": "0.13.0-1"
+    },
+    "fish": {
+      "manager": "system",
+      "version": "4.9.3-1"
+    },
+    "krita": {
+      "manager": "system",
+      "version": "6.0.5-1"
+    },
+    "inkscape": {
+      "manager": "system",
+      "version": "1.4.4-9"
+    },
+    "gimp": {
+      "manager": "system",
+      "version": "3.2.8-2"
+    },
+    "gemini-cli": {
+      "manager": "system",
+      "version": "1:0.73.0-1"
+    },
+    "cura-bin": {
+      "manager": "system",
+      "version": "5.14.0-1"
+    },
+    "blender": {
+      "manager": "system",
+      "version": "17:5.3.1-2"
+    },
+    "visual-studio-code-bin": {
+      "manager": "system",
+      "version": "1.150.0-1"
+    },
+    "google-chrome": {
+      "manager": "system",
+      "version": "159.0.8154.58-1"
+    },
+    "microblocks": {
+      "manager": "system",
+      "version": "2.0.126-1"
+    },
+    "localsend-bin": {
+      "manager": "system",
+      "version": "1.19.0-3"
+    },
+    "flatpak": {
+      "manager": "system",
+      "version": "1:1.18.6-1"
+    },
+    "tailscale": {
+      "manager": "system",
+      "version": "1.106.4-1"
+    },
+    "qrencode": {
+      "manager": "system",
+      "version": "4.1.1-4"
+    },
+    "org.vinegarhq.Sober": {
+      "manager": "flatpak",
+      "commit": "1a6c532f7b03b14e15e97fae97d728fd4fc6f2e307860c671f6390d724696b52"
+    },
+    "org.vinegarhq.Vinegar": {
+      "manager": "flatpak",
+      "commit": "addf1c36ba534d500952e7dcd310b1afc8253670c85d4f078f0623c43d508f5f"
+    }
+  }
+}
