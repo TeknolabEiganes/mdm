@@ -45,16 +45,16 @@ def locate_package_archive(name: str, version: str) -> Path | None:
 	candidates = []
 	for root in cache_roots:
 		if root.exists():
-			candidates.extend(root.rglob(f"{name}-{version}-*.pkg.tar.*"))
+			candidates.extend(root.rglob(f"{name}-*.pkg.tar.*"))
 
 	for candidate in candidates:
 		metadata = run(
-			["pacman", "-Qp", "--print-format", "%n\t%v", str(candidate)],
+			["pacman", "-Qp", "--print-format", "%n %v", str(candidate)],
 			check=False,
 		)
 		if metadata.returncode:
 			continue
-		fields = metadata.stdout.strip().split("\t")
+		fields = metadata.stdout.strip().split()
 		if len(fields) == 2 and fields == [name, version]:
 			return candidate
 	return None
@@ -96,9 +96,19 @@ def capture(output: Path) -> Path:
 			version = locked_packages[name]["version"]
 			archive = locate_package_archive(name, version)
 			if archive is None:
+				cache_paths = [
+					Path("/var/cache/pacman/pkg"),
+					Path.home() / ".cache/yay",
+				]
+				existing_paths = ", ".join(
+					str(path) for path in cache_paths if path.exists()
+				) or "none"
 				raise RuntimeError(
-					f"No cached package archive for {name} {version}. "
-					"Install it on this machine or restore it to the pacman/yay cache."
+					f"No cached package archive matching {name} {version} was found "
+					f"(searched: {existing_paths}). The software being installed does "
+					"not guarantee its original package archive is cached. If the file "
+					"is present, check that this user can read it; otherwise download or "
+					"restore the exact archive into one of these cache locations."
 				)
 			destination = system_dir / archive.name
 			shutil.copy2(archive, destination)
