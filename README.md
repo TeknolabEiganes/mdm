@@ -50,7 +50,9 @@ These commands can be entered into ghostty or any other terminal emulator once t
 `teknolab check` - Checks required packages and, if present, compares versions with `packages.lock.json`; it does not change the machine.
 `teknolab lock` - Captures installed system package versions and Flatpak commits into `packages.lock.json`. Run this on a tested, known-good machine, review the resulting file, then commit it to approve that baseline.
 `make snapshot` - On the approved Arch machine, bundle the exact package files from the pacman/yay cache and the locked Flatpak commits into `dist/teknolab-baseline.tar.gz`.
-`make publish-snapshot TAG=baseline-YYYYMMDD` - Upload that bundle to a GitHub Release (requires `gh` authenticated for this repository).
+`make publish-snapshot TAG=baseline-YYYYMMDD` - Upload that bundle to a GitHub Release (requires `gh` authenticated for this repository). Large bundles are split into numbered release assets; concatenate them in order to reassemble the archive.
+`make deploy-snapshot TAG=baseline-YYYYMMDD` - Download, reassemble, and verify a release, then print an install plan without changing the machine.
+`make deploy-snapshot TAG=baseline-YYYYMMDD APPLY=1` - Apply the verified baseline. This can downgrade packages and requires `sudo`.
 
 ## Software baseline
 
@@ -58,6 +60,6 @@ These commands can be entered into ghostty or any other terminal emulator once t
 
 ### Retaining package artifacts
 
-After approving and committing `packages.lock.json`, run `make snapshot` on that same machine. Capture fails rather than silently publishing an incomplete baseline if a locked package version or required cached Arch package archive is missing. The resulting archive includes hashes for the retained artifacts and Flatpak USB bundle export. Inspect the archive, then publish it with a unique release tag, for example `make publish-snapshot TAG=baseline-2026-12-13`.
+After approving and committing `packages.lock.json`, run `make snapshot` on that same machine from an interactive terminal. The system-wide Flatpak export invokes `sudo` and may prompt for authorization. Capture fails rather than silently publishing an incomplete baseline if a locked package version or required cached Arch package archive is missing. The resulting archive includes hashes for the retained artifacts and Flatpak USB bundle export. Inspect the archive, then publish it with a unique release tag, for example `make publish-snapshot TAG=baseline-2026-12-13`.
 
-This is an artifact-retention step, not yet a one-command deployment or rollback workflow. Test that the release can be downloaded and verified on a second computer before relying on it; package installation from releases is a separate next step. A GitHub Release is public if the repository is public, and release uploads are subject to GitHub's per-file size limits.
+Deployment downloads and verifies all artifact hashes before showing a plan. Applying installs the archived Arch packages and deploys the recorded Flatpak commits from the retained sideload repository; it can downgrade software and should first be tested on a non-production computer. Arch dependency versions are still resolved by that machine's configured repositories, so this is not yet a fully frozen OS image. A GitHub Release is public if the repository is public, and release uploads are subject to GitHub's per-file size limits.

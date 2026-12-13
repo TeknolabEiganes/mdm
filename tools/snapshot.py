@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "packages.json"
 LOCK = ROOT / "packages.lock.json"
+MAX_RELEASE_ASSET_SIZE = 1_800_000_000
 
 
 def run(command: list[str], *, check: bool = True) -> subprocess.CompletedProcess:
@@ -58,6 +60,35 @@ def locate_package_archive(name: str, version: str) -> Path | None:
 		if len(fields) == 2 and fields == [name, version]:
 			return candidate
 	return None
+
+
+def create_flatpak_usb(destination: Path, refs: list[str]) -> None:
+	command = [
+		"flatpak", "create-usb", "--system", "--allow-partial",
+		str(destination), *refs,
+	]
+	if os.geteuid() == 0:
+		run(command)
+		return
+
+	# The configured Flathub remote and these apps are system-wide. Flatpak
+	# needs administrator rights to create the USB/sideload repository.
+	result = subprocess.run(["sudo", *command], check=False)
+	if result.returncode:
+		raise RuntimeError(
+			"Flatpak artifact export needs administrator access. Run snapshot "
+			"from a terminal so sudo can prompt, then retry."
+		)
+	result = subprocess.run(
+		["sudo", "chown", "-R", f"{os.getuid()}:{os.getgid()}", str(destination)],
+		check=False,
+	)
+	if result.returncode:
+		raise RuntimeError(
+			"Flatpak export succeeded, but could not return its temporary files "
+			"to the current user. Run `sudo chown -R "
+			f"{os.getuid()}:{os.getgid()} {destination}` and retry."
+		)
 
 
 def capture(output: Path) -> Path:
@@ -128,7 +159,7 @@ def capture(output: Path) -> Path:
 					f"{name} is at commit {commit}; lock expects {expected}."
 				)
 		if flatpaks:
-			run(["flatpak", "create-usb", str(flatpak_dir), *flatpaks])
+			create_flatpak_usb(flatpak_dir, flatpaks)
 			for path in sorted(flatpak_dir.rglob("*")):
 				if path.is_file():
 					artifact_hashes[str(path.relative_to(stage))] = hashlib.sha256(
@@ -157,11 +188,47 @@ def capture(output: Path) -> Path:
 def publish(bundle: Path, tag: str) -> None:
 	if not bundle.is_file():
 		raise RuntimeError(f"Snapshot bundle not found: {bundle}")
-	run([
-		"gh", "release", "create", tag, str(bundle),
-		"--title", f"TeknoLab package baseline {tag}",
-		"--notes", "Retained package artifacts for the approved TeknoLab baseline.",
-	])
+	assets = [bundle]
+	if bundle.stat().st_size > MAX_RELEASE_ASSET_SIZE:
+		assets = []
+		with tempfile.TemporaryDirectory(prefix="teknolab-release-") as temp:
+			part_size = MAX_RELEASE_ASSET_SIZE
+			with bundle.open("rb") as source:
+				index = 1
+				while True:
+					part = Path(temp) / f"{bundle.name}.part{index:03d}"
+					remaining = part_size
+					wrote = False
+					with part.open("wb") as destination:
+						while remaining:
+							chunk = source.read(min(64 * 1024 * 1024, remaining))
+							if not chunk:
+								break
+							destination.write(chunk)
+							remaining -= len(chunk)
+							wrote = True
+					if not wrote:
+						part.unlink()
+						break
+					assets.append(part)
+					index += 1
+					if remaining:
+						break
+			run([
+				"gh", "release", "create", tag, *(str(asset) for asset in assets),
+				"--title", f"TeknoLab package baseline {tag}",
+				"--notes", (
+					"Retained package artifacts for the approved TeknoLab baseline. "
+					"Large snapshot archive is split into numbered parts; concatenate "
+					"parts in order to reconstruct the .tar.gz bundle."
+				),
+			])
+	else:
+		run([
+			"gh", "release", "create", tag, str(bundle),
+			"--title", f"TeknoLab package baseline {tag}",
+			"--notes", "Retained package artifacts for the approved TeknoLab baseline.",
+		])
 	print(f"Published {bundle} as GitHub Release {tag}.")
 
 

@@ -37,13 +37,18 @@ publish-snapshot:
 	@test -n "$(TAG)" || (echo "Usage: make publish-snapshot TAG=baseline-YYYYMMDD" && exit 1)
 	@python tools/snapshot.py publish dist/teknolab-baseline.tar.gz --tag "$(TAG)"
 
+.PHONY: deploy-snapshot
+deploy-snapshot:
+	@test -n "$(TAG)" || (echo "Usage: make deploy-snapshot TAG=baseline-YYYYMMDD [APPLY=1]" && exit 1)
+	@python tools/deploy_snapshot.py "$(TAG)" $(if $(APPLY),--apply)
+
 .PHONY: enroll
 enroll:
 	@python setup.py --enroll
 
 .PHONY: help
 help:
-	@echo "usage: teknolab [install] [check] [lock] [snapshot] [publish-snapshot TAG=...] [update] [upgrade] [restore] [enroll] [pull]"
+	@echo "usage: teknolab [install] [check] [lock] [snapshot] [publish-snapshot TAG=...] [deploy-snapshot TAG=... [APPLY=1]] [update] [upgrade] [restore] [enroll] [pull]"
 	@echo
 	@echo "options:"
 	@echo "  restore, -r   Restore environment"
@@ -52,6 +57,7 @@ help:
 	@echo "  lock          Capture versions from this machine as the approved baseline"
 	@echo "  snapshot      Bundle retained package artifacts from this machine"
 	@echo "  publish-snapshot TAG=... Upload the bundle as a GitHub Release"
+	@echo "  deploy-snapshot TAG=... Verify/plan a release; add APPLY=1 to install"
 	@echo "  update, -u    Update packages"
 	@echo "  upgrade, -U   Upgrade everything"
 	@echo "  enroll, -e    Enroll device in TeknoLab"
